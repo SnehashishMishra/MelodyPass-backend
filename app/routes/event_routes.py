@@ -6,7 +6,7 @@ from string import ascii_uppercase
 event_bp = Blueprint("events", __name__)
 
 # Create Event
-@event_bp.route("/", methods=["POST"])
+@event_bp.route("/", methods=["POST"], strict_slashes=False)
 @token_required(role="organizer")
 def create_event():
     data = request.json
@@ -55,41 +55,67 @@ def create_event():
     return jsonify({"message": "Event created with seat map"}), 201
 
 
-#GET Events with auto status update
+# GET Events with venue and category info
 @event_bp.route("/", methods=["GET"])
 def get_events():
+
+    db = current_app.db
     now = datetime.utcnow()
 
-    events = list(current_app.db.events.find())
+    events = list(db.events.find())
+
+    result = []
 
     for e in events:
 
         # AUTO STATUS UPDATE
         if e["event_date"] < now:
-            current_app.db.events.update_one(
+            db.events.update_one(
                 {"_id": e["_id"]},
                 {"$set": {"status": "completed"}}
             )
             e["status"] = "completed"
 
         elif (e["event_date"] - now).days <= 2:
-            current_app.db.events.update_one(
+            db.events.update_one(
                 {"_id": e["_id"]},
                 {"$set": {"status": "booking_closed"}}
             )
             e["status"] = "booking_closed"
 
-        e["_id"] = str(e["_id"])
-        e["venue_id"] = str(e["venue_id"])
-        e["category_id"] = str(e["category_id"])
-        e["organizer_id"] = str(e["organizer_id"])
+        venue = db.venues.find_one({"_id": e["venue_id"]})
+        category = db.categories.find_one({"_id": e["category_id"]})
 
-    return jsonify(events)
+        result.append({
+            "_id": str(e["_id"]),
+            "title": e["title"],
+            "event_date": e["event_date"],
+            "ticket_price": e["ticket_price"],
+            "status": e["status"],
+            "venue": venue["name"] if venue else "Unknown",
+            "category": category["name"] if category else "Unknown"
+        })
 
-# Get Seats for Event
+    return jsonify(result)
+
 @event_bp.route("/<event_id>/seats", methods=["GET"])
 def get_seats(event_id):
+
     db = current_app.db
+    now = datetime.utcnow()
+
+    # release expired locks
+    db.seats.update_many(
+        {
+            "event_id": ObjectId(event_id),
+            "status": "locked",
+            "locked_until": {"$lt": now}
+        },
+        {
+            "$set": {"status": "available"},
+            "$unset": {"locked_by": "", "locked_until": ""}
+        }
+    )
 
     seats = list(db.seats.find({"event_id": ObjectId(event_id)}))
 
@@ -100,21 +126,107 @@ def get_seats(event_id):
     return jsonify(seats)
 
 
-# Delete Event
+# Delete Organizer's Own Event
 @event_bp.route("/<id>", methods=["DELETE"])
 @token_required(role="organizer")
 def delete_event(id):
+
+    db = current_app.db
     user = request.current_user
 
-    event = current_app.db.events.find_one({"_id": ObjectId(id)})
+    try:
+        event_id = ObjectId(id)
+    except:
+        return jsonify({"error": "Invalid event id"}), 400
 
-    if not event:
-        return jsonify({"error": "Event not found"}), 404
+    result = db.events.delete_one({
+        "_id": event_id,
+        "organizer_id": user["_id"]
+    })
 
-    if event["organizer_id"] != user["_id"]:
-        return jsonify({"error": "Unauthorized"}), 403
+    if result.deleted_count == 0:
+        return jsonify({"error": "Unauthorized or event not found"}), 403
 
-    current_app.db.events.delete_one({"_id": ObjectId(id)})
+    return jsonify({"message": "Event deleted successfully"})
 
-    return jsonify({"message": "Event deleted"})
 
+# Get Organizer's Own Events
+@event_bp.route("/my-events", methods=["GET"])
+@token_required(role="organizer")
+def get_my_events():
+
+    db = current_app.db
+    user = request.current_user
+
+    events = list(db.events.find({
+        "organizer_id": user["_id"]
+    }))
+
+    for e in events:
+        e["_id"] = str(e["_id"])
+        e["venue_id"] = str(e["venue_id"])
+        e["category_id"] = str(e["category_id"])
+        e["organizer_id"] = str(e["organizer_id"])
+
+    return jsonify(events)
+
+
+# Get all categories (public)
+@event_bp.route("/categories", methods=["GET"])
+def get_all_categories():
+
+    categories = list(current_app.db.categories.find())
+
+    for c in categories:
+        c["_id"] = str(c["_id"])
+
+    return jsonify(categories)
+
+
+
+# Get all venues (public)
+@event_bp.route("/venues", methods=["GET"])
+def get_all_venues():
+
+    venues = list(current_app.db.venues.find())
+
+    for v in venues:
+        v["_id"] = str(v["_id"])
+
+    return jsonify(venues)
+
+
+# Organizer get reviews of their events
+@event_bp.route("/reviews", methods=["GET"])
+@token_required(role="organizer")
+def organizer_reviews():
+
+    db = current_app.db
+    user = request.current_user
+
+    # Get organizer events
+    events = list(db.events.find({"organizer_id": user["_id"]}))
+
+    event_ids = [e["_id"] for e in events]
+
+    reviews = list(db.reviews.find({
+        "event_id": {"$in": event_ids}
+    }))
+
+    result = []
+
+    for r in reviews:
+
+        event = db.events.find_one({"_id": r["event_id"]})
+        user = db.users.find_one({"_id": r["user_id"]})
+
+        result.append({
+            "review_id": str(r["_id"]),
+            "event_title": event["title"],
+            "user_name": user["name"],
+            "rating": r["rating"],
+            "comment": r["comment"],
+            "created_at": r["created_at"]
+        })
+
+    return jsonify(result)

@@ -28,7 +28,7 @@ def approve_organizer(id):
     return jsonify({"message": "Organizer approved"})
 
 
-# Admin reject organizer
+# Category Management
 @admin_bp.route("/categories", methods=["POST"])
 @token_required(role="admin")
 def add_category():
@@ -105,3 +105,80 @@ def delete_category(id):
     current_app.db.categories.delete_one({"_id": ObjectId(id)})
     return jsonify({"message": "Category deleted"})
 
+# Getet all organizers
+@admin_bp.route("/organizers/all", methods=["GET"])
+@token_required(role="admin")
+def get_all_organizers():
+
+    organizers = list(current_app.db.users.find({"role": "organizer"}))
+
+    for o in organizers:
+        o["_id"] = str(o["_id"])
+
+    return jsonify(organizers)
+
+
+# Get all attendees
+@admin_bp.route("/attendees", methods=["GET"])
+@token_required(role="admin")
+def get_all_attendees():
+
+    attendees = list(current_app.db.users.find({"role": "attendee"}))
+
+    for a in attendees:
+        a["_id"] = str(a["_id"])
+
+    return jsonify(attendees)
+
+
+# Admin get all reviews
+@admin_bp.route("/reviews", methods=["GET"])
+@token_required(role="admin")
+def get_all_reviews():
+
+    db = current_app.db
+
+    reviews = list(db.reviews.find())
+
+    result = []
+
+    for r in reviews:
+
+        event = db.events.find_one({"_id": r["event_id"]})
+        user = db.users.find_one({"_id": r["user_id"]})
+
+        result.append({
+            "review_id": str(r["_id"]),
+            "event_title": event["title"],
+            "user_name": user["name"],
+            "rating": r["rating"],
+            "comment": r["comment"],
+            "created_at": r["created_at"]
+        })
+
+    return jsonify(result)
+
+# Admin get all events
+@admin_bp.route("/events", methods=["GET"])
+@token_required(role="admin")
+def get_all_events():
+
+    events = list(current_app.db.events.find())
+
+    result = []
+
+    for e in events:
+
+        venue = current_app.db.venues.find_one({"_id": e["venue_id"]})
+        category = current_app.db.categories.find_one({"_id": e["category_id"]})
+
+        result.append({
+            "_id": str(e["_id"]),
+            "title": e["title"],
+            "event_date": e["event_date"],
+            "ticket_price": e["ticket_price"],
+            "venue": venue["name"] if venue else "Unknown",
+            "category": category["name"] if category else "Unknown"
+        })
+
+    return jsonify(result)

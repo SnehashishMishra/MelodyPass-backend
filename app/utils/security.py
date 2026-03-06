@@ -16,7 +16,7 @@ def generate_token(user):
     payload = {
         "user_id": str(user["_id"]),
         "role": user["role"],
-        "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=12)
+        "exp": datetime.datetime.utcnow() + datetime.timedelta(hours=24)
     }
 
     return jwt.encode(

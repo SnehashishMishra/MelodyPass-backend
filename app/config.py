@@ -4,6 +4,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "melodypass-super-secure-production-key-2026-very-strong")
-    MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
-    DB_NAME = os.getenv("DB_NAME", "melodypass")
+
+    SECRET_KEY = os.environ.get("SECRET_KEY")
+
+    MONGO_URI = os.environ.get("MONGO_URI")
+
+    DB_NAME = os.environ.get("DB_NAME")
+
+    FRONTEND_URL = os.environ.get("FRONTEND_URL")
+

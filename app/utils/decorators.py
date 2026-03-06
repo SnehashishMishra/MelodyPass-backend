@@ -2,8 +2,6 @@ import jwt
 from functools import wraps
 from flask import request, jsonify, current_app
 from bson import ObjectId
-from flask import current_app
-
 
 def token_required(role=None):
     def decorator(f):

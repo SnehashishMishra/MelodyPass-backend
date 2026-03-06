@@ -56,36 +56,41 @@ def organizer_dashboard():
     event_ids = [e["_id"] for e in events]
 
     booking_pipeline = [
-        {
-            "$match": {
-                "event_id": {"$in": event_ids}
-            }
-        },
-        {
-            "$group": {
-                "_id": "$event_id",
-                "tickets_sold": {"$sum": "$seats_booked"},
-                "revenue": {"$sum": "$total_amount"}
-            }
+    {
+        "$match": {
+            "event_id": {"$in": event_ids}
         }
-    ]
+    },
+    {
+        "$group": {
+            "_id": "$event_id",
+            "tickets_sold": {"$sum": {"$size": "$seat_ids"}},
+            "revenue": {"$sum": "$total_amount"}
+        }
+    }
+]
 
     booking_data = list(db.bookings.aggregate(booking_pipeline))
 
     total_revenue = sum(item["revenue"] for item in booking_data)
     total_tickets = sum(item["tickets_sold"] for item in booking_data)
+    
+    event_breakdown = []
+
+    for item in booking_data:
+
+        event = db.events.find_one({"_id": item["_id"]})
+
+        event_breakdown.append({
+            "event_id": str(item["_id"]),
+            "event_title": event["title"] if event else "Unknown",
+            "tickets_sold": item["tickets_sold"],
+            "revenue": item["revenue"]
+        })
 
     return jsonify({
         "my_events": len(events),
         "total_tickets_sold": total_tickets,
         "total_revenue": total_revenue,
-        "event_breakdown": [
-            {
-                "event_id": str(item["_id"]),
-                "tickets_sold": item["tickets_sold"],
-                "revenue": item["revenue"]
-            }
-            for item in booking_data
-        ]
+        "event_breakdown": event_breakdown
     })
-
