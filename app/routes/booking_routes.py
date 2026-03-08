@@ -4,11 +4,10 @@ from flask import Blueprint, request, jsonify, current_app, send_file
 from app.utils.decorators import token_required
 from bson import ObjectId
 from datetime import datetime, timedelta
-import random
-import string
 import qrcode
 import io
 import os
+import uuid
 
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
@@ -18,14 +17,6 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.lib.utils import ImageReader
 
 booking_bp = Blueprint("bookings", __name__)
-
-# Generate Unique Booking Reference Helper Function
-# def generate_booking_ref():
-#     random_part = ''.join(random.choices(string.ascii_uppercase + string.digits, k=5))
-#     return f"MP-2026-{random_part}"
-
-import uuid
-from flask import current_app
 
 def generate_booking_ref(event_date):
 
@@ -199,7 +190,8 @@ def download_ticket(booking_ref):
     # Seats: {seat_display}
     # """
     # New qr code is not just the text but a url to verify the ticket
-    
+
+    # qr_data gives a url like https://melodypass.com/verify/MP26-11-ABC123 which can be scanned to verify the ticket at the entry gate without needing to open the pdf and read the booking ref manually. This enhances user experience and speeds up the entry process.
     qr_data = f"{frontend}/verify/{booking_ref}"
 
     qr = qrcode.make(qr_data)
@@ -272,7 +264,7 @@ def verify_ticket(booking_ref):
 
 
 
-# Lock Seats (5 minutes)
+# Lock Seats (2 minutes)
 @booking_bp.route("/lock", methods=["POST"])
 @token_required(role="attendee")
 def lock_seats():
@@ -299,7 +291,7 @@ def lock_seats():
     if len(seats) != len(seat_ids):
         return jsonify({"error": "Some seats already locked"}), 400
 
-    lock_until = now + timedelta(minutes=1)
+    lock_until = now + timedelta(minutes=2)
 
     db.seats.update_many(
         {
@@ -316,7 +308,7 @@ def lock_seats():
     )
 
     return jsonify({
-        "message": "Seats locked for 1 minutes",
+        "message": "Seats locked for 2 minutes",
         "expires_at": lock_until
     }), 200
 

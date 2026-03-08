@@ -98,6 +98,7 @@ def get_events():
 
     return jsonify(result)
 
+# Get Event Details with venue and category info
 @event_bp.route("/<event_id>/seats", methods=["GET"])
 def get_seats(event_id):
 
