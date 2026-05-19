@@ -180,18 +180,6 @@ def download_ticket(booking_ref):
     c.setFont("DejaVu", 10)
     c.drawString(25, height - 210, f"Booking Ref: {booking_ref}")
 
-    # ---- QR Code Generation ----
-    
-    # qr_data = f"""
-    # MelodyPass Ticket
-    # Booking Ref: {booking_ref}
-    # Event: {event['title']}
-    # Name: {user['name']}
-    # Seats: {seat_display}
-    # """
-    # New qr code is not just the text but a url to verify the ticket
-
-    # qr_data gives a url like https://melodypass.com/verify/MP26-11-ABC123 which can be scanned to verify the ticket at the entry gate without needing to open the pdf and read the booking ref manually. This enhances user experience and speeds up the entry process.
     qr_data = f"{frontend}/verify/{booking_ref}"
 
     qr = qrcode.make(qr_data)

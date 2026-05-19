@@ -161,7 +161,8 @@ def attendee_dashboard():
         event_stats.append({
             "event_title": event["title"],
             "tickets": len(b["seat_ids"]),
-            "amount": b["total_amount"]
+            "amount": b["total_amount"],
+            "status": event["status"]
         })
 
     return jsonify({
@@ -169,7 +170,7 @@ def attendee_dashboard():
         "tickets_purchased": tickets,
         "total_spent": total_spent,
         "reviews_given": reviews,
-        "event_stats": event_stats
+        "event_stats": event_stats,
     })
     
 # Get attendee tickets
